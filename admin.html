@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Monty's — Allergen Admin</title>
+<style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #f5f5f5; font-family: 'Segoe UI', system-ui, sans-serif; color: #1a1a1a; min-height: 100vh; padding: 24px 16px; }
+    .app { max-width: 1500px; margin: 0 auto; }
+
+    .tabs-bar { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 0; flex-wrap: wrap; }
+    .tab { display: flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 10px 10px 0 0; background: #e8e8e8; border: 1px solid #d0d0d0; border-bottom: none; cursor: grab; font-size: 13px; font-weight: 600; color: #888; transition: all .2s; }
+    .tab.dragging { opacity: 0.4; border-style: dashed; }
+    .tab:hover { background: #f0f0f0; color: #444; }
+    .tab.active { background: #fff; color: #C42F1E; border-color: #ddd; border-bottom-color: #fff; }
+    .tab-input { background: transparent; border: none; outline: none; color: inherit; font: inherit; width: 130px; }
+    .tab-del { display: none; background: none; border: none; color: #f87171; cursor: pointer; font-size: 12px; padding: 0 2px; line-height: 1; margin-left: 2px; }
+    .tab:hover .tab-del { display: inline; }
+    .tab-add { padding: 10px 14px; border-radius: 10px 10px 0 0; background: transparent; border: 1px dashed #ccc; border-bottom: none; cursor: pointer; color: #bbb; font-size: 18px; transition: all .2s; align-self: flex-end; }
+    .tab-add:hover { color: #C42F1E; border-color: #C42F1E; }
+
+    .chart-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 0 12px 12px 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+
+    .editor-badge { background: #fafafa; border-bottom: 1px solid #eeeeee; padding: 6px 20px; display: flex; align-items: center; gap: 10px; }
+    .badge-tag { font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #C42F1E; background: rgba(196,47,30,.08); padding: 3px 10px; border-radius: 20px; border: 1px solid rgba(196,47,30,.2); }
+    .badge-hint { font-size: 11px; color: #999; }
+    .badge-hint b { color: #555; }
+    .btn-group { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+    .export-btn { display: flex; align-items: center; gap: 7px; padding: 8px 18px; background: linear-gradient(135deg, #7B1A0A, #C42F1E); border: none; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; letter-spacing: .5px; transition: all .2s; }
+    .export-btn:hover { background: linear-gradient(135deg, #8B2010, #E73B28); transform: translateY(-1px); box-shadow: 0 4px 15px rgba(196,47,30,.3); }
+    .save-btn { display: flex; align-items: center; gap: 7px; padding: 8px 18px; background: linear-gradient(135deg, #1e3a5f, #2563eb); border: none; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; letter-spacing: .5px; transition: all .2s; }
+    .save-btn:hover { background: linear-gradient(135deg, #1e3a8a, #3b82f6); transform: translateY(-1px); box-shadow: 0 4px 15px rgba(37,99,235,.3); }
+    .token-bar { background: #fffbeb; border-bottom: 1px solid #fde68a; padding: 8px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .token-bar label { font-size: 11px; font-weight: 700; color: #92400e; white-space: nowrap; }
+    .token-bar input { flex: 1; min-width: 260px; max-width: 420px; background: #fff; border: 1px solid #fcd34d; border-radius: 6px; color: #1a1a1a; padding: 6px 10px; font-size: 12px; font-family: monospace; outline: none; transition: border-color .2s; }
+    .token-bar input:focus { border-color: #d97706; }
+    .token-bar .token-hint { font-size: 10px; color: #b45309; }
+    .token-bar .token-hint a { color: #b45309; text-decoration: underline; cursor: pointer; }
+    .token-ok { font-size: 10px; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 3px 8px; border-radius: 6px; font-weight: 700; }
+    .publish-btn { display: flex; align-items: center; gap: 7px; padding: 8px 18px; background: linear-gradient(135deg, #166534, #16a34a); border: none; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; letter-spacing: .5px; transition: all .2s; }
+    .publish-btn:hover { background: linear-gradient(135deg, #14532d, #15803d); transform: translateY(-1px); box-shadow: 0 4px 15px rgba(22,163,74,.3); }
+    .publish-btn:disabled { background: #9ca3af; cursor: not-allowed; transform: none; box-shadow: none; }
+    .publish-status { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 6px; }
+    .publish-status.success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .publish-status.error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .publish-status.loading { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+
+    .chart-header { background: linear-gradient(135deg, #C42F1E 0%, #E73B28 60%, #F04030 100%); padding: 22px 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 3px solid #8B2010; flex-wrap: wrap; }
+    .chart-header-left { display: flex; flex-direction: column; gap: 10px; }
+    .montys-logo-wrap { display: flex; align-items: center; }
+    .chart-section-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+    .chart-title-input { background: transparent; border: none; border-bottom: 1px dashed rgba(255,255,255,0.4); outline: none; color: rgba(255,255,255,0.95); font-size: 14px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: text; padding: 2px 6px; min-width: 120px; }
+    .chart-title-input::placeholder { color: rgba(255,255,255,0.45); }
+    .chart-subtitle { font-size: 9px; color: rgba(255,255,255,0.6); letter-spacing: 2.5px; font-weight: 700; text-transform: uppercase; }
+    .review-info { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .review-field { display: flex; align-items: center; gap: 8px; font-size: 12px; color: rgba(255,255,255,0.75); }
+    .review-field label { font-weight: 700; white-space: nowrap; color: rgba(255,255,255,0.85); }
+    .review-field input { background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; color: #fff; padding: 5px 10px; font-size: 12px; outline: none; transition: border-color .2s; font-family: inherit; }
+    .review-field input:focus { border-color: rgba(255,255,255,0.7); }
+    .print-btn { padding: 6px 14px; background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; color: #fff; font-size: 11px; cursor: pointer; transition: all .2s; }
+    .print-btn:hover { background: rgba(0,0,0,.32); }
+
+    .picker-bar { background: #fafafa; border-bottom: 1px solid #eeeeee; padding: 10px 20px; }
+    .picker-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; cursor: pointer; user-select: none; }
+    .picker-header h3 { font-size: 11px; font-weight: 700; color: #C42F1E; letter-spacing: 2px; text-transform: uppercase; }
+    .picker-toggle-hint { font-size: 10px; color: #bbb; }
+    .picker-btns { display: flex; gap: 6px; margin-left: auto; }
+    .picker-btn { font-size: 10px; padding: 3px 10px; border-radius: 20px; border: 1px solid #ddd; background: transparent; color: #999; cursor: pointer; transition: all .2s; }
+    .picker-btn:hover { border-color: #C42F1E; color: #C42F1E; }
+    .allergen-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill { display: flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 20px; border: 1.5px solid #e0e0e0; background: #f5f5f5; color: #999; cursor: pointer; font-size: 11px; font-weight: 600; transition: all .2s; user-select: none; }
+    .pill:hover { border-color: #C42F1E; color: #333; transform: translateY(-1px); }
+    .pill.active { border-color: var(--pill-color, #C42F1E); background: color-mix(in srgb, var(--pill-color, #C42F1E) 10%, #fff); color: #222; }
+    .pill-emoji { font-size: 13px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    thead tr th { background: #fdf0ee; padding: 10px 4px; text-align: center; font-size: 10px; font-weight: 700; color: #C42F1E; border-right: 1px solid #f0d8d4; position: sticky; top: 0; z-index: 5; }
+    thead tr th.name-th { background: #C42F1E; text-align: left; padding-left: 20px; font-size: 12px; color: #fff; width: 210px; min-width: 180px; }
+    .th-inner { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .th-emoji { font-size: 18px; }
+    .th-label { font-size: 9px; color: #C42F1E; line-height: 1.3; text-align: center; max-width: 70px; }
+    tbody tr { border-bottom: 1px solid #f0f0f0; transition: background .12s; }
+    tbody tr:hover { background: #fff5f4; }
+    td { padding: 0; border-right: 1px solid #f0f0f0; height: 52px; text-align: center; vertical-align: middle; }
+    td.name-td { text-align: left; padding: 6px 12px 6px 20px; font-size: 13px; font-weight: 600; color: #1a1a1a; }
+    .name-cell { display: flex; align-items: center; gap: 6px; }
+    .name-input { background: transparent; border: none; outline: none; color: #1a1a1a; font: inherit; font-size: 13px; font-weight: 600; flex: 1; min-width: 0; padding: 4px 6px; border-radius: 4px; transition: background .2s; }
+    .name-input:focus { background: rgba(196,47,30,.06); }
+    .row-del { background: none; border: none; color: #ccc; cursor: pointer; font-size: 13px; padding: 4px; border-radius: 4px; opacity: 0; transition: all .2s; flex-shrink: 0; }
+    tbody tr:hover .row-del { opacity: 1; }
+    .row-del:hover { color: #ef4444; background: rgba(239,68,68,.08); }
+
+    .allergen-cell { width: 100%; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; gap: 2px; padding: 3px; transition: background .12s; position: relative; user-select: none; }
+    .allergen-cell:hover { background: rgba(196,47,30,.07); }
+    .allergen-cell.contains { background: rgba(196,47,30,.06); }
+    .allergen-cell.traces { background: rgba(217,119,6,.06); }
+    .cell-symbol { font-size: 18px; font-weight: 900; line-height: 1; transform: scale(0); transition: transform .2s cubic-bezier(.34,1.56,.64,1); }
+    .allergen-cell.contains .cell-symbol { transform: scale(1); color: #C42F1E; }
+    .allergen-cell.traces .cell-symbol { transform: scale(1); color: #d97706; }
+    .cell-note { font-size: 8px; color: #C42F1E; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; line-height: 1; }
+    .cell-tooltip { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); background: #1a1a1a; color: #fff; font-size: 10px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 10; }
+    .allergen-cell:hover .cell-tooltip { opacity: 1; }
+
+    .legend-bar { background: #fafafa; border-top: 1px solid #eeeeee; padding: 8px 20px; display: flex; align-items: center; gap: 20px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #888; }
+    .legend-sym { width: 22px; height: 22px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; }
+    .legend-sym.c { background: rgba(196,47,30,.08); color: #C42F1E; border: 1px solid rgba(196,47,30,.2); }
+    .legend-sym.t { background: rgba(217,119,6,.08); color: #d97706; border: 1px solid rgba(217,119,6,.2); }
+    .legend-sep { color: #ddd; margin: 0 4px; }
+    .legend-hint { font-size: 10px; color: #bbb; margin-left: auto; }
+
+    .add-row-btn { width: 100%; padding: 12px; background: #fafafa; border: none; border-top: 1px solid #eeeeee; color: #C42F1E; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all .2s; letter-spacing: .5px; }
+    .add-row-btn:hover { background: #fff5f4; color: #E73B28; }
+
+    .chart-footer { background: #fafafa; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #eeeeee; font-size: 11px; color: #aaa; flex-wrap: wrap; gap: 10px; }
+    .footer-note { font-size: 10px; color: #bbb; }
+    .fsa-badge { display: flex; align-items: center; gap: 7px; padding: 5px 12px; background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; font-size: 10px; color: #999; font-weight: 600; }
+    .fsa-dot { width: 7px; height: 7px; border-radius: 50%; background: #C42F1E; }
+
+    .overlay { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.5); backdrop-filter: blur(4px); }
+    .modal { background: #fff; border: 1px solid #e0e0e0; border-radius: 14px; padding: 26px; min-width: 320px; box-shadow: 0 16px 60px rgba(0,0,0,.15); }
+    .modal h4 { font-size: 12px; color: #C42F1E; margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase; }
+    .modal p { font-size: 12px; color: #888; margin-bottom: 14px; line-height: 1.5; }
+    .modal input { width: 100%; background: #f5f5f5; border: 1px solid #e0e0e0; border-radius: 8px; color: #1a1a1a; padding: 10px 14px; font-size: 13px; outline: none; margin-bottom: 14px; transition: border-color .2s; font-family: inherit; }
+    .modal input:focus { border-color: #C42F1E; }
+    .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+    .btn { padding: 8px 16px; border-radius: 8px; border: none; font-size: 12px; font-weight: 700; cursor: pointer; transition: all .2s; letter-spacing: .3px; }
+    .btn-ghost { background: #f0f0f0; color: #888; }
+    .btn-ghost:hover { background: #e8e8e8; color: #333; }
+    .btn-primary { background: #C42F1E; color: #fff; }
+    .btn-primary:hover { background: #E73B28; }
+    .btn-red { background: #fef2f2; color: #ef4444; border: 1px solid #fecaca; }
+    .btn-red:hover { background: #fee2e2; }
+
+    .empty-msg { padding: 40px; text-align: center; color: #ccc; font-size: 13px; }
+    .empty-msg .icon { font-size: 36px; margin-bottom: 12px; display: block; }
+
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      .picker-bar, .add-row-btn, .row-del, .tabs-bar, .tab-add, .editor-badge, .legend-bar { display: none !important; }
+      .chart-card { box-shadow: none; border: 1px solid #ccc; }
+      tbody tr:hover { background: transparent; }
+    }
+
+</style>
+</head>
+<body>
+<script id="admin-data" type="application/json">{"pages":[{"id":201,"title":"Signature Bowls","allergens":["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","nuts","peanuts","sesame","soya","sulphur"],"items":[{"id":202,"name":"Chicken Caesar Salad","data":{"gluten":{"on":true,"note":"Wheat"},"eggs":{"on":true},"fish":{"on":true},"milk":{"on":true},"mustard":{"on":true},"soya":{"on":true},"sulphur":{"on":true},"sesame":{"on":true,"trace":false}}},{"id":203,"name":"Beef Steak Salad","data":{"gluten":{"on":true,"note":"Wheat"},"milk":{"on":true,"trace":false},"soya":{"on":true},"sulphur":{"on":true}}},{"id":204,"name":"Chicken Salad","data":{"fish":{"on":true},"sesame":{"on":true},"soya":{"on":true},"sulphur":{"on":true}}},{"id":205,"name":"Miso Salmon Salad","data":{"fish":{"on":true},"sesame":{"on":true},"soya":{"on":true},"sulphur":{"on":true}}},{"id":206,"name":"Tofu Salad","data":{"eggs":{"on":true},"nuts":{"on":true,"note":"Cashew nuts"},"soya":{"on":true},"sulphur":{"on":true},"mustard":{"on":true,"trace":false},"sesame":{"on":true,"trace":false}}},{"id":207,"name":"Chicken Pesto Salad","data":{"gluten":{"on":true,"note":"Wheat"},"eggs":{"on":true},"milk":{"on":true},"nuts":{"on":true,"note":"Cashew nuts (pesto)"},"soya":{"on":true,"trace":false}}},{"id":208,"name":"Cured Salmon","data":{"gluten":{"on":true,"note":"Wheat"},"fish":{"on":true},"milk":{"on":true},"soya":{"on":true},"sulphur":{"on":true}}},{"id":209,"name":"Grilled Seabream","data":{"fish":{"on":true},"milk":{"on":true},"soya":{"on":true},"sulphur":{"on":true}}}]},{"id":210,"title":"Proteins","allergens":["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","nuts","peanuts","sesame","soya","sulphur"],"items":[{"id":211,"name":"Braised Beef Bavette","data":{"gluten":{"on":true,"note":"Wheat"},"soya":{"on":true}}},{"id":212,"name":"Monty's Chicken","data":{"fish":{"on":true},"sesame":{"on":true,"note":"Sesame oil"},"soya":{"on":true}}},{"id":213,"name":"Miso Salmon","data":{"fish":{"on":true},"sesame":{"on":true,"note":"Sesame oil"},"soya":{"on":true},"sulphur":{"on":true}}},{"id":214,"name":"Cured Salmon","data":{"fish":{"on":true}}},{"id":215,"name":"Marinated Tofu","data":{"soya":{"on":true},"sulphur":{"on":true}}},{"id":216,"name":"Grilled Chicken (cold)","data":{}},{"id":217,"name":"Seabream","data":{"fish":{"on":true}}}]},{"id":218,"title":"Dressings","allergens":["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","nuts","peanuts","sesame","soya","sulphur"],"items":[{"id":219,"name":"Caesar Dressing","data":{"eggs":{"on":true},"fish":{"on":true},"milk":{"on":true},"mustard":{"on":true},"soya":{"on":true,"trace":false},"sulphur":{"on":true}}},{"id":220,"name":"Chimichurri","data":{"sulphur":{"on":true}}},{"id":221,"name":"Mediterranean Pesto","data":{"eggs":{"on":true},"milk":{"on":true},"nuts":{"on":true,"note":"Cashew nut"}}},{"id":222,"name":"Miso Dressing","data":{"sesame":{"on":true,"note":"Sesame oil"},"soya":{"on":true},"sulphur":{"on":true}}},{"id":223,"name":"Monty's Mayo","data":{"eggs":{"on":true},"mustard":{"on":true},"soya":{"on":true}}},{"id":224,"name":"Dill Vinaigrette","data":{"milk":{"on":true},"sulphur":{"on":true}}},{"id":225,"name":"Salsa Verde","data":{"sulphur":{"on":true}}},{"id":226,"name":"Tahini","data":{"eggs":{"on":true},"mustard":{"on":true},"sesame":{"on":true},"soya":{"on":true},"sulphur":{"on":true}}},{"id":227,"name":"EVOO","data":{}}]},{"id":228,"title":"Bases","allergens":["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","nuts","peanuts","sesame","soya","sulphur"],"items":[{"id":229,"name":"Cooked Quinoa","data":{}},{"id":230,"name":"Bulgur","data":{"gluten":{"on":true,"note":"Wheat"},"mustard":{"on":false,"trace":true,"note":"May contain"},"soya":{"on":false,"trace":true,"note":"May contain"}}},{"id":231,"name":"Mix Rice (Brown, Red, Wild)","data":{}},{"id":232,"name":"Mac and Cheese","data":{"gluten":{"on":true,"note":"Wheat"},"eggs":{"on":true},"milk":{"on":true},"mustard":{"on":true},"soya":{"on":true,"trace":false}}},{"id":233,"name":"Kale, Mixed Leaves, Spinach, Romaine","data":{}},{"id":234,"name":"Fusilli","data":{"gluten":{"on":true,"note":"Wheat"}}}]},{"id":235,"title":"Toppings","allergens":["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","nuts","peanuts","sesame","soya","sulphur"],"items":[{"id":236,"name":"Spring Onions","data":{}},{"id":237,"name":"Grilled Sweetcorn","data":{}},{"id":238,"name":"Pomegranate Mix","data":{}},{"id":239,"name":"Boiled Eggs","data":{"eggs":{"on":true}}},{"id":240,"name":"Jalapeños","data":{}},{"id":241,"name":"Red Radish","data":{}},{"id":242,"name":"Cherry Tomatoes","data":{}},{"id":243,"name":"Pickled Cucumber","data":{"sulphur":{"on":true}}},{"id":244,"name":"Green Beans","data":{"soya":{"on":true}}},{"id":245,"name":"Carrots","data":{}},{"id":246,"name":"Parmesan Cheese","data":{"eggs":{"on":true},"milk":{"on":true},"soya":{"on":true,"trace":false}}},{"id":247,"name":"Feta Cheese","data":{"milk":{"on":true}}},{"id":248,"name":"Goat Cheese","data":{"milk":{"on":true}}},{"id":249,"name":"Olives","data":{}},{"id":250,"name":"Pickled Red Cabbage","data":{"sulphur":{"on":true}}},{"id":251,"name":"Pickled Red Onions","data":{"sulphur":{"on":true}}}]},{"id":252,"title":"Hot Toppings","allergens":["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","nuts","peanuts","sesame","soya","sulphur"],"items":[{"id":253,"name":"Roasted Potatoes","data":{"gluten":{"on":false,"trace":true,"note":"M.C. Wheat (Cumin)"},"milk":{"on":true}}},{"id":254,"name":"Sweet Potatoes","data":{}},{"id":255,"name":"Seasonal Veggies","data":{"gluten":{"on":false,"trace":true,"note":"M.C. Wheat (Cumin)"},"soya":{"on":false,"trace":true}}}]},{"id":256,"title":"Crunchies","allergens":["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","nuts","peanuts","sesame","soya","sulphur"],"items":[{"id":257,"name":"Croutons","data":{"gluten":{"on":true,"note":"Wheat"}}},{"id":258,"name":"Roasted Cashew Nuts","data":{"nuts":{"on":true,"note":"Cashews"}}},{"id":259,"name":"Mix Seeds","data":{"sesame":{"on":true},"soya":{"on":true}}},{"id":260,"name":"Crispy Onions","data":{"gluten":{"on":true,"note":"Wheat"}}},{"id":261,"name":"Crispy Corn","data":{}}]},{"id":262,"title":"Sandwiches","allergens":["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","nuts","peanuts","sesame","soya","sulphur"],"items":[{"id":263,"name":"Beef Ciabatta","data":{"gluten":{"on":true,"note":"Wheat"},"eggs":{"on":true},"milk":{"on":true},"mustard":{"on":true},"soya":{"on":true},"sulphur":{"on":true}}},{"id":264,"name":"Chicken Ciabatta","data":{"gluten":{"on":true,"note":"Wheat"},"eggs":{"on":true},"fish":{"on":true},"milk":{"on":true},"mustard":{"on":true},"sesame":{"on":true},"soya":{"on":true},"sulphur":{"on":true}}}]},{"id":265,"title":"Protein Boxes","allergens":["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","nuts","peanuts","sesame","soya","sulphur"],"items":[{"id":266,"name":"Bavette Steak Box","data":{"gluten":{"on":true,"note":"Wheat"},"eggs":{"on":true},"milk":{"on":true},"soya":{"on":true},"sulphur":{"on":true},"mustard":{"on":true,"trace":false}}},{"id":267,"name":"Monty's Chicken Box","data":{"gluten":{"on":true,"note":"Wheat"},"fish":{"on":true},"sesame":{"on":true},"soya":{"on":true},"sulphur":{"on":true}}},{"id":268,"name":"Miso Glazed Salmon Box","data":{"gluten":{"on":true,"note":"Wheat"},"eggs":{"on":true},"fish":{"on":true},"milk":{"on":true},"sesame":{"on":true},"soya":{"on":true},"sulphur":{"on":true},"mustard":{"on":true,"trace":false}}},{"id":269,"name":"Korean Tofu Box","data":{"mustard":{"on":true},"soya":{"on":true},"sulphur":{"on":true},"eggs":{"on":true,"trace":false},"sesame":{"on":true,"trace":false}}}]},{"id":270,"title":"Roast Boxes","allergens":["celery","gluten","crustaceans","eggs","fish","lupin","milk","molluscs","mustard","nuts","peanuts","sesame","soya","sulphur"],"items":[{"id":271,"name":"Bavette Steak Roast Box","data":{"celery":{"on":true},"gluten":{"on":true,"note":"Wheat"},"milk":{"on":true},"soya":{"on":true},"sulphur":{"on":true}}},{"id":272,"name":"Monty's Chicken Roast Box","data":{"celery":{"on":true},"gluten":{"on":true,"note":"Wheat"},"milk":{"on":true},"soya":{"on":true},"sulphur":{"on":true}}}]}],"reviewDate":"05/07/2026","reviewer":"Martina","githubToken":"","githubRepo":"Mopsmanual/Montys-allergen"}</script>
+<div id="app"></div>
+<script id="app-logic">"use strict";
+/* ============================================================
+   MONTY'S ALLERGEN ADMIN — vanilla JS, sin React/Babel.
+   Este script NUNCA se reescribe a sí mismo: doSaveLocal() lee
+   su propio textContent (fijo, jamás mutado en runtime) y lo
+   reinserta en el nuevo archivo. Cero riesgo de duplicación.
+   ============================================================ */
+
+var ALLERGENS = [
+  { id:"celery",      name:"Celery",           emoji:"🌿", color:"#4ade80" },
+  { id:"gluten",      name:"Cereals/Gluten",   emoji:"🌾", color:"#fbbf24" },
+  { id:"crustaceans", name:"Crustaceans",      emoji:"🦞", color:"#f87171" },
+  { id:"eggs",        name:"Eggs",             emoji:"🥚", color:"#fde68a" },
+  { id:"fish",        name:"Fish",             emoji:"🐟", color:"#60a5fa" },
+  { id:"lupin",       name:"Lupin",            emoji:"🌸", color:"#c084fc" },
+  { id:"milk",        name:"Milk",             emoji:"🥛", color:"#e0e7ff" },
+  { id:"molluscs",    name:"Molluscs",         emoji:"🐚", color:"#a78bfa" },
+  { id:"mustard",     name:"Mustard",          emoji:"🌻", color:"#fcd34d" },
+  { id:"nuts",        name:"Tree Nuts*",       emoji:"🌰", color:"#d97706" },
+  { id:"peanuts",     name:"Peanuts",          emoji:"🥜", color:"#b45309" },
+  { id:"sesame",      name:"Sesame Seeds",     emoji:"🫘", color:"#fb923c" },
+  { id:"soya",        name:"Soya",             emoji:"🫛", color:"#86efac" },
+  { id:"sulphur",     name:"Sulphur Dioxide",  emoji:"💨", color:"#94a3b8" }
+];
+var ALL_ALLERGEN_IDS = ALLERGENS.map(function(a){ return a.id; });
+
+var LOGO_SVG = "<svg viewBox=\"0 0 275 48\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><g clip-path=\"url(#mw1)\"><path d=\"M26.9245 17.1084C24.2478 11.5512 21.6162 6.09737 18.9968 0.664269H0.40332V47.336H16.9473V26.2532H17.5499C19.2838 30.4201 21.0013 34.5415 22.7106 38.6546H31.081C32.8026 34.5208 34.5201 30.3994 36.2458 26.2491H36.8525V47.3525H53.3842V0.651855H34.7948C32.1918 6.10151 29.5807 11.5636 26.9327 17.1125L26.9245 17.1084Z\" fill=\"white\"/><path d=\"M119.851 47.3316V26.9854C120.245 26.9399 120.245 26.9399 120.425 27.333C123.426 33.8585 126.426 40.3799 129.431 46.9054C129.497 47.0502 129.566 47.195 129.628 47.3233H144.86V0.655735H128.316V21.0061C128.058 21.1013 127.914 21.0599 127.836 20.8447C127.799 20.7371 127.742 20.6378 127.697 20.5344C125.209 15.1344 122.725 9.73022 120.237 4.33022C119.671 3.10539 119.109 1.8847 118.54 0.647461H103.336C103.238 1.33436 103.266 46.9882 103.357 47.3275H119.855L119.851 47.3316Z\" fill=\"white\"/><path d=\"M95.5603 8.71246C93.8797 5.85315 91.5842 3.64349 88.6328 2.1497C85.7388 0.684873 82.6317 0.0972887 79.4262 -0.0268492C78.053 -0.0806423 76.6839 -0.0102986 75.3148 0.130391C73.4088 0.324874 71.5601 0.73453 69.7729 1.42143C67.0511 2.46832 64.7146 4.07384 62.8331 6.32901C60.7057 8.87798 59.4349 11.8407 58.652 15.0394C58.0986 17.3069 57.8281 19.6159 57.7338 21.9497C57.5862 25.4794 57.783 28.98 58.5618 32.4352C59.1808 35.1704 60.1564 37.7566 61.7181 40.0987C63.366 42.569 65.5057 44.4766 68.1455 45.8214C71.0395 47.2945 74.1384 47.8945 77.3439 48.0228C78.7335 48.0807 80.119 48.0228 81.5045 47.8656C82.9515 47.7 84.3697 47.4269 85.7593 46.9842C90.0962 45.6104 93.4165 42.958 95.6833 38.9773C96.9007 36.8421 97.6959 34.5456 98.2165 32.1456C98.8027 29.4269 99.024 26.6752 99.0076 23.8656C99.0199 21.4656 98.8437 19.049 98.401 16.6573C97.8845 13.8518 97.0073 11.1745 95.5562 8.70832L95.5603 8.71246ZM81.8242 29.0297C81.6889 30.0145 81.4881 30.9911 81.0536 31.889C80.8568 32.2945 80.615 32.6918 80.3239 33.0269C79.2828 34.2145 77.0324 34.2849 75.9461 32.46C75.4747 31.6697 75.2247 30.7966 75.0402 29.9028C74.7123 28.3014 74.6385 26.6752 74.6016 25.049C74.5524 23.0794 74.6016 21.1097 74.8475 19.1525C74.9828 18.0683 75.1837 16.9966 75.6469 15.9994C75.8149 15.6352 76.0363 15.2876 76.2822 14.969C77.3275 13.6076 79.6107 13.6904 80.5945 15.1469C81.1438 15.958 81.443 16.86 81.6397 17.8035C82.0578 19.8228 82.1357 21.8669 82.1275 24.0766C82.148 25.6325 82.0661 27.3373 81.8283 29.0338L81.8242 29.0297Z\" fill=\"white\"/><path d=\"M210.31 17.9112C210.166 17.9236 210.072 17.936 209.982 17.9319C209.892 17.9319 209.798 17.9112 209.666 17.8987C209.646 12.0022 208.363 6.3291 207.018 0.651855H189.146C189.216 0.850476 189.269 1.01599 189.331 1.18151C193.508 12.3043 197.681 23.427 201.862 34.5498C201.985 34.8767 202.038 35.1994 202.038 35.547C202.034 39.2794 202.038 43.0077 202.038 46.7401V47.336H218.598V46.6863C218.598 42.3829 218.598 38.0836 218.594 33.7843C218.594 33.4201 218.647 33.0808 218.779 32.7374C220.181 29.0298 221.574 25.3139 222.972 21.6022C225.534 14.787 228.1 7.97186 230.662 1.15668C230.723 0.999442 230.764 0.833922 230.822 0.655991H212.962C211.605 6.34151 210.347 12.0229 210.314 17.9112H210.31Z\" fill=\"white\"/><path d=\"M273.325 32.1663C273.079 30.7469 272.641 29.3897 271.973 28.1111C270.874 26.0173 269.353 24.2835 267.529 22.8145C266.295 21.8173 265.008 20.8821 263.77 19.889C263.229 19.4545 262.725 18.9704 262.254 18.4573C262.012 18.1925 261.832 17.8366 261.709 17.4931C261.43 16.6904 261.7 15.9456 262.422 15.5152C262.733 15.329 263.094 15.1966 263.447 15.1097C264.295 14.8945 265.152 14.9773 265.996 15.1304C267.935 15.4863 269.735 16.2311 271.436 17.2283C271.571 17.3069 271.706 17.3814 271.895 17.4849V2.11659C271.784 2.07521 271.694 2.03797 271.604 2.009C269.39 1.3428 267.14 0.875211 264.857 0.527624C263.033 0.250383 261.208 0.0559004 259.368 -0.0185824C257.56 -0.0930652 255.753 -0.0185826 253.957 0.246245C252.014 0.531762 250.137 1.049 248.403 2.00073C246.157 3.22969 244.55 5.03383 243.677 7.47107C243.131 8.98969 242.926 10.5621 242.918 12.1718C242.902 14.8242 243.533 17.2945 244.906 19.5662C246.013 21.3993 247.435 22.9511 249.104 24.2587C250.596 25.4297 252.162 26.4973 253.683 27.6269C254.498 28.2352 255.314 28.8518 256.085 29.5221C256.429 29.8242 256.72 30.2256 256.937 30.6352C257.429 31.5621 257.109 32.4518 256.171 32.9152C255.671 33.1635 255.134 33.2669 254.584 33.3042C253.514 33.3787 252.457 33.3042 251.403 33.118C248.809 32.6752 246.333 31.8725 243.984 30.6849C243.873 30.6311 243.754 30.5938 243.632 30.5442C243.525 31.3304 243.566 45.7097 243.681 46.0821C245.181 46.3883 246.694 46.7028 248.214 47.0049C250.608 47.4807 253.023 47.8076 255.457 47.9194C257.814 48.0269 260.171 47.9856 262.508 47.5676C264.328 47.2407 266.09 46.74 267.73 45.8587C270.378 44.4352 272.19 42.3 273.03 39.3745C273.711 36.9994 273.748 34.5911 273.329 32.1704L273.325 32.1663Z\" fill=\"white\"/><path d=\"M149.578 15.9995H158.891V41.1043C158.891 42.1471 158.891 43.1898 158.891 44.2326C158.891 45.267 158.883 46.3015 158.9 47.3319H175.464V15.9871C177.054 15.9871 178.6 15.9912 180.149 15.9871C181.707 15.9788 183.265 16.0119 184.818 15.9664V0.660156H149.529C149.431 1.42981 149.468 15.6146 149.574 16.0036L149.578 15.9995Z\" fill=\"white\"/><path d=\"M238.101 0.833981C237.359 0.602257 236.605 0.598121 235.863 0.842258C235.449 0.97881 235.142 1.25605 234.962 1.67398C234.732 2.20364 234.597 2.74984 234.588 3.32502C234.564 4.94295 234.834 6.53605 235.027 8.13329C235.261 10.0533 235.511 11.9733 235.757 13.8974C235.994 15.7678 236.228 17.6423 236.466 19.5126C236.482 19.6367 236.523 19.7526 236.552 19.8767H237.675C237.712 19.6657 237.745 19.5043 237.761 19.3429C237.995 17.2574 238.224 15.1719 238.454 13.0823C238.77 10.2188 239.089 7.3595 239.397 4.49191C239.491 3.59398 239.446 2.70433 239.13 1.84364C238.942 1.33881 238.606 0.982948 238.097 0.825706L238.101 0.833981Z\" fill=\"white\"/></g><defs><clipPath id=\"mw1\"><rect width=\"274\" height=\"48\" fill=\"white\" transform=\"translate(0.5)\"/></clipPath></defs></svg>";
+var VIEWER_CSS = "*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}\nbody{background:#ffffff;font-family:'Segoe UI',system-ui,sans-serif;color:#1a1a1a;min-height:100vh;}\n.top-bar{background:linear-gradient(135deg,#C42F1E 0%,#E73B28 60%,#F04030 100%);padding:20px 32px 16px;border-bottom:3px solid #8B2010;}\n.top-inner{max-width:1400px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;}\n.logo-wrap{display:flex;flex-direction:column;gap:6px;}\n.logo-sub{font-size:10px;color:rgba(255,255,255,0.75);letter-spacing:2.5px;font-weight:700;text-transform:uppercase;}\n.meta-info{display:flex;gap:14px;flex-wrap:wrap;align-items:center;}\n.meta-chip{font-size:11px;color:rgba(255,255,255,0.9);background:rgba(0,0,0,.2);padding:5px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.25);}\n.meta-chip b{color:#fff;}\n.ro-badge{font-size:10px;font-weight:800;letter-spacing:2px;color:#fff;background:rgba(255,255,255,.2);padding:4px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.35);}\n.controls{max-width:1400px;margin:0 auto;padding:16px 32px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}\n.search-wrap{position:relative;flex:1;min-width:200px;}\n.search-wrap input{width:100%;background:#f5f5f5;border:1px solid #ddd;border-radius:10px;color:#1a1a1a;padding:10px 16px 10px 40px;font-size:13px;outline:none;transition:border-color .2s;}\n.search-wrap input:focus{border-color:#C42F1E;}\n.search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#aaa;font-size:14px;pointer-events:none;}\n.search-wrap input::placeholder{color:#bbb;}\n.view-tabs{display:flex;background:#f0f0f0;border:1px solid #ddd;border-radius:10px;overflow:hidden;}\n.view-tab{padding:9px 16px;font-size:12px;font-weight:700;color:#888;cursor:pointer;transition:all .2s;letter-spacing:.3px;white-space:nowrap;}\n.view-tab:hover{color:#333;background:#e8e8e8;}\n.view-tab.active{background:#C42F1E;color:#fff;}\n.page-filters{display:flex;gap:8px;flex-wrap:wrap;}\n.page-pill{padding:7px 14px;font-size:12px;font-weight:600;border-radius:8px;background:#f5f5f5;border:1px solid #ddd;color:#666;cursor:pointer;transition:all .2s;}\n.page-pill:hover{border-color:#C42F1E;color:#C42F1E;}\n.page-pill.active{background:#C42F1E;border-color:#C42F1E;color:#fff;}\n.main{max-width:1400px;margin:0 auto;padding:0 32px 32px;}\n.matrix-wrap{overflow-x:auto;border-radius:12px;border:1px solid #e0e0e0;box-shadow:0 4px 20px rgba(0,0,0,.08);}\n.matrix-table{width:100%;border-collapse:collapse;min-width:500px;}\n.matrix-table thead th{background:#fdf0ee;padding:10px 4px;text-align:center;font-size:9px;font-weight:700;color:#C42F1E;border-right:1px solid #f0d0cc;position:sticky;top:0;z-index:5;}\n.matrix-table thead th.name-hd{text-align:left;padding-left:20px;font-size:11px;color:#fff;width:200px;min-width:160px;background:#C42F1E;}\n.th-col{display:flex;flex-direction:column;align-items:center;gap:3px;}\n.th-em{font-size:16px;}\n.th-lb{font-size:8px;color:#C42F1E;line-height:1.3;text-align:center;max-width:62px;}\n.matrix-table tbody tr{border-bottom:1px solid #eeeeee;}\n.matrix-table tbody tr:hover{background:#fff5f4;}\n.matrix-table td{height:50px;border-right:1px solid #eeeeee;text-align:center;vertical-align:middle;padding:0;}\n.matrix-table td.name-cell{text-align:left;padding:8px 12px 8px 20px;font-size:13px;font-weight:600;color:#1a1a1a;}\n.mcell{width:100%;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;}\n.msym{font-size:17px;font-weight:900;}\n.msym.c{color:#C42F1E;}\n.msym.t{color:#d97706;}\n.mnote{font-size:7px;color:#C42F1E;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}\n.empty-cell{color:#ddd;font-size:10px;}\n.allergen-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;}\n.a-card{background:#fff;border:1px solid #e8e8e8;border-radius:12px;overflow:hidden;transition:transform .2s,box-shadow .2s;}\n.a-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.10);}\n.a-card-head{padding:14px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #f0f0f0;}\n.a-card-emoji{font-size:24px;}\n.a-card-name{font-size:13px;font-weight:800;color:#1a1a1a;letter-spacing:.5px;}\n.a-card-count{margin-left:auto;font-size:11px;color:#C42F1E;background:rgba(196,47,30,.08);padding:2px 8px;border-radius:10px;}\n.a-card-body{padding:10px 14px;}\n.dish-row{display:flex;align-items:center;justify-content:space-between;padding:7px 8px;border-radius:6px;margin-bottom:3px;transition:background .15s;}\n.dish-row:hover{background:#fff5f4;}\n.dish-name{font-size:12px;color:#333;font-weight:600;}\n.dish-page{font-size:10px;color:#aaa;}\n.status-badge{font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;letter-spacing:.5px;}\n.status-badge.c{background:rgba(196,47,30,.08);color:#C42F1E;}\n.status-badge.t{background:rgba(217,119,6,.10);color:#d97706;}\n.no-dishes{padding:16px;text-align:center;color:#bbb;font-size:12px;}\n.dish-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;}\n.d-card{background:#fff;border:1px solid #e8e8e8;border-radius:12px;overflow:hidden;}\n.d-card-head{padding:14px 18px;background:#fdf0ee;border-bottom:1px solid #f0ddd9;}\n.d-card-title{font-size:14px;font-weight:800;color:#1a1a1a;}\n.d-card-page{font-size:10px;color:#C42F1E;margin-top:2px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;}\n.d-card-body{padding:12px 16px;}\n.allergen-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f0f0f0;}\n.allergen-row:last-child{border-bottom:none;}\n.a-emoji{font-size:15px;width:22px;text-align:center;}\n.a-name{font-size:12px;color:#444;font-weight:600;flex:1;}\n.a-note{font-size:10px;color:#C42F1E;font-weight:700;}\n.no-allergens{padding:16px;text-align:center;color:#ccc;font-size:12px;font-style:italic;}\n.safe-badge{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:#555;background:#f5f5f5;padding:3px 10px;border-radius:10px;}\n.legend{display:flex;align-items:center;gap:16px;padding:12px 32px;background:#fafafa;border-top:1px solid #eeeeee;flex-wrap:wrap;}\n.legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:#666;}\n.lsym{width:20px;height:20px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;}\n.lsym.c{background:rgba(196,47,30,.10);color:#C42F1E;border:1px solid rgba(196,47,30,.25);}\n.lsym.t{background:rgba(217,119,6,.10);color:#d97706;border:1px solid rgba(217,119,6,.25);}\n.footer{text-align:center;padding:24px;color:#aaa;font-size:11px;border-top:1px solid #eeeeee;}\n.footer b{color:#C42F1E;}\n.no-results{text-align:center;padding:60px;color:#ccc;font-size:14px;}\n.no-results .nr-icon{font-size:48px;display:block;margin-bottom:16px;}\n@media print{body{background:#fff;color:#000;}.controls,.legend,.footer,.top-bar{display:none!important;}.main{padding:0;}.matrix-wrap{border:1px solid #ccc;box-shadow:none;}}\n";
+
+
+var HEAD_TEMPLATE = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\"/>\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"/>\n<title>Monty's \u2014 Allergen Admin</title>\n<style>\n    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }\n    body { background: #f5f5f5; font-family: 'Segoe UI', system-ui, sans-serif; color: #1a1a1a; min-height: 100vh; padding: 24px 16px; }\n    .app { max-width: 1500px; margin: 0 auto; }\n\n    .tabs-bar { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 0; flex-wrap: wrap; }\n    .tab { display: flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 10px 10px 0 0; background: #e8e8e8; border: 1px solid #d0d0d0; border-bottom: none; cursor: grab; font-size: 13px; font-weight: 600; color: #888; transition: all .2s; }\n    .tab.dragging { opacity: 0.4; border-style: dashed; }\n    .tab:hover { background: #f0f0f0; color: #444; }\n    .tab.active { background: #fff; color: #C42F1E; border-color: #ddd; border-bottom-color: #fff; }\n    .tab-input { background: transparent; border: none; outline: none; color: inherit; font: inherit; width: 130px; }\n    .tab-del { display: none; background: none; border: none; color: #f87171; cursor: pointer; font-size: 12px; padding: 0 2px; line-height: 1; margin-left: 2px; }\n    .tab:hover .tab-del { display: inline; }\n    .tab-add { padding: 10px 14px; border-radius: 10px 10px 0 0; background: transparent; border: 1px dashed #ccc; border-bottom: none; cursor: pointer; color: #bbb; font-size: 18px; transition: all .2s; align-self: flex-end; }\n    .tab-add:hover { color: #C42F1E; border-color: #C42F1E; }\n\n    .chart-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 0 12px 12px 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,.08); }\n\n    .editor-badge { background: #fafafa; border-bottom: 1px solid #eeeeee; padding: 6px 20px; display: flex; align-items: center; gap: 10px; }\n    .badge-tag { font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #C42F1E; background: rgba(196,47,30,.08); padding: 3px 10px; border-radius: 20px; border: 1px solid rgba(196,47,30,.2); }\n    .badge-hint { font-size: 11px; color: #999; }\n    .badge-hint b { color: #555; }\n    .btn-group { margin-left: auto; display: flex; gap: 8px; align-items: center; }\n    .export-btn { display: flex; align-items: center; gap: 7px; padding: 8px 18px; background: linear-gradient(135deg, #7B1A0A, #C42F1E); border: none; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; letter-spacing: .5px; transition: all .2s; }\n    .export-btn:hover { background: linear-gradient(135deg, #8B2010, #E73B28); transform: translateY(-1px); box-shadow: 0 4px 15px rgba(196,47,30,.3); }\n    .save-btn { display: flex; align-items: center; gap: 7px; padding: 8px 18px; background: linear-gradient(135deg, #1e3a5f, #2563eb); border: none; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; letter-spacing: .5px; transition: all .2s; }\n    .save-btn:hover { background: linear-gradient(135deg, #1e3a8a, #3b82f6); transform: translateY(-1px); box-shadow: 0 4px 15px rgba(37,99,235,.3); }\n    .token-bar { background: #fffbeb; border-bottom: 1px solid #fde68a; padding: 8px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }\n    .token-bar label { font-size: 11px; font-weight: 700; color: #92400e; white-space: nowrap; }\n    .token-bar input { flex: 1; min-width: 260px; max-width: 420px; background: #fff; border: 1px solid #fcd34d; border-radius: 6px; color: #1a1a1a; padding: 6px 10px; font-size: 12px; font-family: monospace; outline: none; transition: border-color .2s; }\n    .token-bar input:focus { border-color: #d97706; }\n    .token-bar .token-hint { font-size: 10px; color: #b45309; }\n    .token-bar .token-hint a { color: #b45309; text-decoration: underline; cursor: pointer; }\n    .token-ok { font-size: 10px; color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; padding: 3px 8px; border-radius: 6px; font-weight: 700; }\n    .publish-btn { display: flex; align-items: center; gap: 7px; padding: 8px 18px; background: linear-gradient(135deg, #166534, #16a34a); border: none; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; letter-spacing: .5px; transition: all .2s; }\n    .publish-btn:hover { background: linear-gradient(135deg, #14532d, #15803d); transform: translateY(-1px); box-shadow: 0 4px 15px rgba(22,163,74,.3); }\n    .publish-btn:disabled { background: #9ca3af; cursor: not-allowed; transform: none; box-shadow: none; }\n    .publish-status { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 6px; }\n    .publish-status.success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }\n    .publish-status.error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }\n    .publish-status.loading { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }\n\n    .chart-header { background: linear-gradient(135deg, #C42F1E 0%, #E73B28 60%, #F04030 100%); padding: 22px 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 3px solid #8B2010; flex-wrap: wrap; }\n    .chart-header-left { display: flex; flex-direction: column; gap: 10px; }\n    .montys-logo-wrap { display: flex; align-items: center; }\n    .chart-section-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }\n    .chart-title-input { background: transparent; border: none; border-bottom: 1px dashed rgba(255,255,255,0.4); outline: none; color: rgba(255,255,255,0.95); font-size: 14px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: text; padding: 2px 6px; min-width: 120px; }\n    .chart-title-input::placeholder { color: rgba(255,255,255,0.45); }\n    .chart-subtitle { font-size: 9px; color: rgba(255,255,255,0.6); letter-spacing: 2.5px; font-weight: 700; text-transform: uppercase; }\n    .review-info { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }\n    .review-field { display: flex; align-items: center; gap: 8px; font-size: 12px; color: rgba(255,255,255,0.75); }\n    .review-field label { font-weight: 700; white-space: nowrap; color: rgba(255,255,255,0.85); }\n    .review-field input { background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; color: #fff; padding: 5px 10px; font-size: 12px; outline: none; transition: border-color .2s; font-family: inherit; }\n    .review-field input:focus { border-color: rgba(255,255,255,0.7); }\n    .print-btn { padding: 6px 14px; background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; color: #fff; font-size: 11px; cursor: pointer; transition: all .2s; }\n    .print-btn:hover { background: rgba(0,0,0,.32); }\n\n    .picker-bar { background: #fafafa; border-bottom: 1px solid #eeeeee; padding: 10px 20px; }\n    .picker-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; cursor: pointer; user-select: none; }\n    .picker-header h3 { font-size: 11px; font-weight: 700; color: #C42F1E; letter-spacing: 2px; text-transform: uppercase; }\n    .picker-toggle-hint { font-size: 10px; color: #bbb; }\n    .picker-btns { display: flex; gap: 6px; margin-left: auto; }\n    .picker-btn { font-size: 10px; padding: 3px 10px; border-radius: 20px; border: 1px solid #ddd; background: transparent; color: #999; cursor: pointer; transition: all .2s; }\n    .picker-btn:hover { border-color: #C42F1E; color: #C42F1E; }\n    .allergen-pills { display: flex; flex-wrap: wrap; gap: 6px; }\n    .pill { display: flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 20px; border: 1.5px solid #e0e0e0; background: #f5f5f5; color: #999; cursor: pointer; font-size: 11px; font-weight: 600; transition: all .2s; user-select: none; }\n    .pill:hover { border-color: #C42F1E; color: #333; transform: translateY(-1px); }\n    .pill.active { border-color: var(--pill-color, #C42F1E); background: color-mix(in srgb, var(--pill-color, #C42F1E) 10%, #fff); color: #222; }\n    .pill-emoji { font-size: 13px; }\n\n    .table-wrap { overflow-x: auto; }\n    table { width: 100%; border-collapse: collapse; min-width: 600px; }\n    thead tr th { background: #fdf0ee; padding: 10px 4px; text-align: center; font-size: 10px; font-weight: 700; color: #C42F1E; border-right: 1px solid #f0d8d4; position: sticky; top: 0; z-index: 5; }\n    thead tr th.name-th { background: #C42F1E; text-align: left; padding-left: 20px; font-size: 12px; color: #fff; width: 210px; min-width: 180px; }\n    .th-inner { display: flex; flex-direction: column; align-items: center; gap: 3px; }\n    .th-emoji { font-size: 18px; }\n    .th-label { font-size: 9px; color: #C42F1E; line-height: 1.3; text-align: center; max-width: 70px; }\n    tbody tr { border-bottom: 1px solid #f0f0f0; transition: background .12s; }\n    tbody tr:hover { background: #fff5f4; }\n    td { padding: 0; border-right: 1px solid #f0f0f0; height: 52px; text-align: center; vertical-align: middle; }\n    td.name-td { text-align: left; padding: 6px 12px 6px 20px; font-size: 13px; font-weight: 600; color: #1a1a1a; }\n    .name-cell { display: flex; align-items: center; gap: 6px; }\n    .name-input { background: transparent; border: none; outline: none; color: #1a1a1a; font: inherit; font-size: 13px; font-weight: 600; flex: 1; min-width: 0; padding: 4px 6px; border-radius: 4px; transition: background .2s; }\n    .name-input:focus { background: rgba(196,47,30,.06); }\n    .row-del { background: none; border: none; color: #ccc; cursor: pointer; font-size: 13px; padding: 4px; border-radius: 4px; opacity: 0; transition: all .2s; flex-shrink: 0; }\n    tbody tr:hover .row-del { opacity: 1; }\n    .row-del:hover { color: #ef4444; background: rgba(239,68,68,.08); }\n\n    .allergen-cell { width: 100%; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; gap: 2px; padding: 3px; transition: background .12s; position: relative; user-select: none; }\n    .allergen-cell:hover { background: rgba(196,47,30,.07); }\n    .allergen-cell.contains { background: rgba(196,47,30,.06); }\n    .allergen-cell.traces { background: rgba(217,119,6,.06); }\n    .cell-symbol { font-size: 18px; font-weight: 900; line-height: 1; transform: scale(0); transition: transform .2s cubic-bezier(.34,1.56,.64,1); }\n    .allergen-cell.contains .cell-symbol { transform: scale(1); color: #C42F1E; }\n    .allergen-cell.traces .cell-symbol { transform: scale(1); color: #d97706; }\n    .cell-note { font-size: 8px; color: #C42F1E; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; line-height: 1; }\n    .cell-tooltip { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); background: #1a1a1a; color: #fff; font-size: 10px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 10; }\n    .allergen-cell:hover .cell-tooltip { opacity: 1; }\n\n    .legend-bar { background: #fafafa; border-top: 1px solid #eeeeee; padding: 8px 20px; display: flex; align-items: center; gap: 20px; }\n    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #888; }\n    .legend-sym { width: 22px; height: 22px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; }\n    .legend-sym.c { background: rgba(196,47,30,.08); color: #C42F1E; border: 1px solid rgba(196,47,30,.2); }\n    .legend-sym.t { background: rgba(217,119,6,.08); color: #d97706; border: 1px solid rgba(217,119,6,.2); }\n    .legend-sep { color: #ddd; margin: 0 4px; }\n    .legend-hint { font-size: 10px; color: #bbb; margin-left: auto; }\n\n    .add-row-btn { width: 100%; padding: 12px; background: #fafafa; border: none; border-top: 1px solid #eeeeee; color: #C42F1E; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all .2s; letter-spacing: .5px; }\n    .add-row-btn:hover { background: #fff5f4; color: #E73B28; }\n\n    .chart-footer { background: #fafafa; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #eeeeee; font-size: 11px; color: #aaa; flex-wrap: wrap; gap: 10px; }\n    .footer-note { font-size: 10px; color: #bbb; }\n    .fsa-badge { display: flex; align-items: center; gap: 7px; padding: 5px 12px; background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; font-size: 10px; color: #999; font-weight: 600; }\n    .fsa-dot { width: 7px; height: 7px; border-radius: 50%; background: #C42F1E; }\n\n    .overlay { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.5); backdrop-filter: blur(4px); }\n    .modal { background: #fff; border: 1px solid #e0e0e0; border-radius: 14px; padding: 26px; min-width: 320px; box-shadow: 0 16px 60px rgba(0,0,0,.15); }\n    .modal h4 { font-size: 12px; color: #C42F1E; margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase; }\n    .modal p { font-size: 12px; color: #888; margin-bottom: 14px; line-height: 1.5; }\n    .modal input { width: 100%; background: #f5f5f5; border: 1px solid #e0e0e0; border-radius: 8px; color: #1a1a1a; padding: 10px 14px; font-size: 13px; outline: none; margin-bottom: 14px; transition: border-color .2s; font-family: inherit; }\n    .modal input:focus { border-color: #C42F1E; }\n    .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }\n    .btn { padding: 8px 16px; border-radius: 8px; border: none; font-size: 12px; font-weight: 700; cursor: pointer; transition: all .2s; letter-spacing: .3px; }\n    .btn-ghost { background: #f0f0f0; color: #888; }\n    .btn-ghost:hover { background: #e8e8e8; color: #333; }\n    .btn-primary { background: #C42F1E; color: #fff; }\n    .btn-primary:hover { background: #E73B28; }\n    .btn-red { background: #fef2f2; color: #ef4444; border: 1px solid #fecaca; }\n    .btn-red:hover { background: #fee2e2; }\n\n    .empty-msg { padding: 40px; text-align: center; color: #ccc; font-size: 13px; }\n    .empty-msg .icon { font-size: 36px; margin-bottom: 12px; display: block; }\n\n    @media print {\n      body { background: #fff; color: #000; padding: 0; }\n      .picker-bar, .add-row-btn, .row-del, .tabs-bar, .tab-add, .editor-badge, .legend-bar { display: none !important; }\n      .chart-card { box-shadow: none; border: 1px solid #ccc; }\n      tbody tr:hover { background: transparent; }\n    }\n\n</style>\n</head>\n<body>\n";
+
+var GITHUB_FILE_VIEWER = "index.html";
+var GITHUB_FILE_ADMIN  = "admin.html";
+
+var _uidCounter = 9000;
+function uid(){ return ++_uidCounter; }
+function mkItem(name){ return { id: uid(), name: name || "New item", data: {} }; }
+function mkPage(title){ return { id: uid(), title: title || "New Section", allergens: ALL_ALLERGEN_IDS.slice(), items: [] }; }
+
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/* ---------- carga inicial de datos (desde el script embebido) ---------- */
+function loadInitialState(){
+  var fallback = { pages: [mkPage("Section 1")], reviewDate: new Date().toLocaleDateString("en-GB"), reviewer: "", githubToken: "", githubRepo: "" };
+  try {
+    var el = document.getElementById("admin-data");
+    if (el && el.textContent.trim()) {
+      var parsed = JSON.parse(el.textContent);
+      if (parsed && Array.isArray(parsed.pages) && parsed.pages.length) {
+        if (typeof parsed.githubToken !== "string") parsed.githubToken = "";
+        if (typeof parsed.githubRepo  !== "string") parsed.githubRepo  = "";
+        if (typeof parsed.reviewDate !== "string") parsed.reviewDate = new Date().toLocaleDateString("en-GB");
+        if (typeof parsed.reviewer  !== "string") parsed.reviewer = "";
+        return parsed;
+      }
+    }
+  } catch (e) { /* datos corruptos o ausentes -> usar fallback, nunca romper la app */ }
+  return fallback;
+}
+
+var STATE = loadInitialState();
+
+/* mantener el contador uid por encima de cualquier id ya usado en los datos cargados */
+(function bumpUidCounter(){
+  var maxId = _uidCounter;
+  STATE.pages.forEach(function(p){
+    if (p.id > maxId) maxId = p.id;
+    p.items.forEach(function(it){ if (it.id > maxId) maxId = it.id; });
+  });
+  _uidCounter = maxId;
+})();
+
+/* ---------- estado de UI (no persistido) ---------- */
+var UI = {
+  activeId: STATE.pages[0].id,
+  editingTab: null,
+  noteModal: null,     // {itemId, itemName, allergenId, allergenName, note}
+  pickerOpen: false,
+  publishStatus: null, // null | 'loading' | 'success' | 'error'
+  publishMsg: "",
+  dragFromIdx: null
+};
+
+function getPage(id){ return STATE.pages.find(function(p){ return p.id === id; }); }
+function getActivePage(){ return getPage(UI.activeId) || STATE.pages[0]; }
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function render(){
+  var page = getActivePage();
+  if (!page) { STATE.pages.push(mkPage("Section 1")); UI.activeId = STATE.pages[0].id; page = STATE.pages[0]; }
+  var cols = ALLERGENS.filter(function(a){ return page.allergens.indexOf(a.id) !== -1; });
+
+  var tabsHTML = STATE.pages.map(function(p, idx){
+    var inner = (UI.editingTab === p.id)
+      ? '<input class="tab-input" data-action="rename-tab" data-id="' + p.id + '" autofocus value="' + esc(p.title) + '">'
+      : '<span data-action="start-edit-tab" data-id="' + p.id + '">' + esc(p.title) + '</span>';
+    var delBtn = STATE.pages.length > 1 ? '<button class="tab-del" data-action="del-page" data-id="' + p.id + '" title="Delete section">✕</button>' : "";
+    return '<div class="tab' + (p.id === UI.activeId ? ' active' : '') + '" draggable="true" data-action="select-tab" data-id="' + p.id + '" data-idx="' + idx + '">' + inner + delBtn + '</div>';
+  }).join("");
+
+  var tokenOk = STATE.githubToken && STATE.githubToken.indexOf("ghp_") === 0 && STATE.githubToken.length > 20;
+  var repoParts = (STATE.githubRepo || "").split("/");
+  var repoValid = repoParts.length === 2 && repoParts[0].trim() && repoParts[1].trim();
+  var pagesUrl = repoValid ? "https://" + repoParts[0].trim() + ".github.io/" + repoParts[1].trim() + "/" : "";
+
+  var publishStatusHTML = UI.publishStatus
+    ? '<span class="publish-status ' + UI.publishStatus + '">' + esc(UI.publishMsg) + '</span>'
+    : "";
+
+  var headerRowsHTML = cols.map(function(a){
+    return '<th style="border-top:2px solid ' + a.color + '"><div class="th-inner"><span class="th-emoji">' + a.emoji + '</span><span class="th-label">' + esc(a.name) + '</span></div></th>';
+  }).join("");
+
+  var bodyRowsHTML = page.items.length === 0
+    ? '<tr><td colspan="' + (cols.length + 1) + '"><div class="empty-msg"><span class="icon">🍱</span>No items — click Add item below</div></td></tr>'
+    : page.items.map(function(item){
+        var cellsHTML = cols.map(function(a){
+          var cell = item.data[a.id];
+          var st = (!cell || (!cell.on && !cell.trace)) ? "none" : (cell.on && !cell.trace) ? "contains" : "traces";
+          var symbol = st === "contains" ? "✓" : st === "traces" ? "~" : "";
+          var tooltip = st === "none" ? "Click to mark" : st === "contains" ? "Contains — click for Traces" : "Traces — click to clear";
+          var noteHTML = (cell && cell.note) ? '<div class="cell-note">' + esc(cell.note) + '</div>' : "";
+          return '<td><div class="allergen-cell ' + (st !== "none" ? st : "") + '" data-action="cycle-cell" data-item="' + item.id + '" data-allergen="' + a.id + '" data-note-action="open-note" data-note-item="' + item.id + '" data-note-allergen="' + a.id + '"><div class="cell-tooltip">' + tooltip + '</div><div class="cell-symbol">' + symbol + '</div>' + noteHTML + '</div></td>';
+        }).join("");
+        return '<tr><td class="name-td"><div class="name-cell"><input id="n-' + item.id + '" class="name-input" data-action="rename-item" data-id="' + item.id + '" value="' + esc(item.name) + '"><button class="row-del" data-action="del-item" data-id="' + item.id + '" title="Delete">🗑</button></div></td>' + cellsHTML + '</tr>';
+      }).join("");
+
+  var tableHTML = cols.length === 0
+    ? '<div class="empty-msg"><span class="icon">👆</span>Expand allergens above to show columns</div>'
+    : '<table><colgroup><col style="width:220px">' + cols.map(function(){ return "<col>"; }).join("") + '</colgroup>' +
+      '<thead><tr><th class="name-th">Dish / Item</th>' + headerRowsHTML + '</tr></thead>' +
+      '<tbody>' + bodyRowsHTML + '</tbody></table>';
+
+  var pillsHTML = ALLERGENS.map(function(a){
+    var on = page.allergens.indexOf(a.id) !== -1;
+    return '<div class="pill' + (on ? ' active' : '') + '" style="--pill-color:' + a.color + '" data-action="toggle-allergen" data-id="' + a.id + '"><span class="pill-emoji">' + a.emoji + '</span>' + esc(a.name) + '</div>';
+  }).join("");
+
+  document.getElementById("app").innerHTML =
+    '<div class="tabs-bar">' + tabsHTML + '<div class="tab-add" data-action="add-page" title="Add menu section">＋</div></div>' +
+    '<div class="chart-card">' +
+      '<div class="editor-badge">' +
+        '<span class="badge-tag">EDITOR MODE</span>' +
+        '<span class="badge-hint"><b>Click</b> cell = Contains &nbsp;·&nbsp; <b>Click again</b> = Traces (~) &nbsp;·&nbsp; <b>Click again</b> = Clear &nbsp;·&nbsp; <b>Right-click</b> = Add note &nbsp;·&nbsp; <b>Drag tabs</b> = Reorder</span>' +
+        '<div class="btn-group">' +
+          publishStatusHTML +
+          '<button class="save-btn" data-action="save-local" title="Descargar copia editable con fecha y hora">💾 Save admin</button>' +
+          '<button class="save-btn" data-action="export-handoff" style="background:linear-gradient(135deg,#581c87,#7e22ce);" title="Copia SIN tu token/repo — segura para dar a un tercero">🔒 Preparar para compartir</button>' +
+          '<button class="export-btn" data-action="export-viewer" title="Descargar visor de solo lectura">⬇️ Export local</button>' +
+          '<button class="publish-btn" data-action="publish" ' + (UI.publishStatus === "loading" ? "disabled" : "") + ' title="Publicar visor + editor en GitHub Pages">' + (UI.publishStatus === "loading" ? "⏳ " + esc(UI.publishMsg) : "🌐 Publish to Web") + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="token-bar">' +
+        '<label>🔑 GitHub Token:</label>' +
+        '<input type="password" data-action="set-token" value="' + esc(STATE.githubToken) + '" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" spellcheck="false">' +
+        '<label>📦 Repo:</label>' +
+        '<input type="text" data-action="set-repo" value="' + esc(STATE.githubRepo) + '" placeholder="usuario/repositorio" spellcheck="false" style="max-width:200px;min-width:140px;">' +
+        (tokenOk
+          ? '<span class="token-ok">✓ Token guardado</span>'
+          : '<span class="token-hint">Genera uno en <a data-action="open-token-page">github.com/settings/tokens</a> → scope <b>public_repo</b> → Expiration: <b>No expiration</b></span>') +
+      '</div>' +
+      (repoValid
+        ? '<div class="token-bar" style="background:#eff6ff;border-color:#bfdbfe;">' +
+            '<label style="color:#1e40af;">🔗 URL en vivo:</label>' +
+            '<span style="font-family:monospace;font-size:11px;color:#1e40af;flex:1;">' + esc(pagesUrl) + '</span>' +
+            '<button class="picker-btn" data-action="open-live">Abrir visor</button>' +
+            '<button class="picker-btn" data-action="update-latest">🔄 Actualizar a la última versión</button>' +
+          '</div>'
+        : '') +
+      '<div class="chart-header">' +
+        '<div class="chart-header-left">' +
+          '<div class="montys-logo-wrap">' + LOGO_SVG_SIZED(300) + '</div>' +
+          '<div class="chart-section-row">' +
+            '<input class="chart-title-input" data-action="rename-active-tab" value="' + esc(page.title) + '" placeholder="Section name…">' +
+            '<span class="chart-subtitle">ALLERGEN MASTER FILE</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="review-info">' +
+          '<div class="review-field"><label>Review date:</label><input data-action="set-review-date" value="' + esc(STATE.reviewDate) + '" style="width:95px"></div>' +
+          '<div class="review-field"><label>Approved by:</label><input data-action="set-reviewer" value="' + esc(STATE.reviewer) + '" style="width:175px"></div>' +
+          '<button class="print-btn" data-action="print">🖨️ Print</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="picker-bar">' +
+        '<div class="picker-header" data-action="toggle-picker">' +
+          '<h3>⚠ Allergens to display</h3>' +
+          '<span class="picker-toggle-hint">' + (UI.pickerOpen ? "▲ collapse" : "▼ expand") + '</span>' +
+          '<div class="picker-btns" data-stop-propagation="1">' +
+            '<button class="picker-btn" data-action="select-all-allergens">Select all</button>' +
+            '<button class="picker-btn" data-action="clear-all-allergens">Clear all</button>' +
+          '</div>' +
+        '</div>' +
+        (UI.pickerOpen ? '<div class="allergen-pills">' + pillsHTML + '</div>' : '') +
+      '</div>' +
+      '<div class="table-wrap">' + tableHTML + '</div>' +
+      '<div class="legend-bar">' +
+        '<div class="legend-item"><div class="legend-sym c">✓</div><span>Contains allergen</span></div>' +
+        '<div class="legend-item" style="margin-left:4px;"><div class="legend-sym t">~</div><span>Traces / May contain</span></div>' +
+        '<span class="legend-sep">|</span>' +
+        '<span class="legend-hint">Right-click any cell to add a detail note (e.g. "Wheat", "Sesame oil")</span>' +
+      '</div>' +
+      '<button class="add-row-btn" data-action="add-item">＋ Add item</button>' +
+      '<div class="chart-footer">' +
+        '<div>💡 <b>Double-click</b> a tab to rename &nbsp;·&nbsp; <b>＋</b> to add a new section &nbsp;·&nbsp; <b>Export</b> to generate the staff viewer</div>' +
+        '<div class="footer-note">* Tree nuts: almonds, hazelnuts, walnuts, cashews, pecans, brazil nuts, pistachio, macadamia</div>' +
+        '<div class="fsa-badge"><div class="fsa-dot"></div>Food Standards Agency — 14 allergens</div>' +
+      '</div>' +
+    '</div>' +
+    (UI.noteModal ? renderNoteModal() : "");
+
+  attachEvents();
+}
+
+function LOGO_SVG_SIZED(width){
+  var height = Math.round(48 * (width / 275));
+  return LOGO_SVG.replace("viewBox=", 'width="' + width + '" height="' + height + '" viewBox=');
+}
+
+function renderNoteModal(){
+  var m = UI.noteModal;
+  return '<div class="overlay" data-action="close-note">' +
+    '<div class="modal" data-stop-propagation="1">' +
+      '<h4>✏️ Cell Note</h4>' +
+      '<p><span style="color:#333;font-weight:700;">' + esc(m.itemName) + '</span><span style="color:#888;"> → </span><span style="color:#E73B28;font-weight:700;">' + esc(m.allergenName) + '</span><br><span style="color:#888;font-size:11px;">Add a note below the symbol (e.g. "wheat", "sesame oil")</span></p>' +
+      '<input id="noteInput" value="' + esc(m.note) + '" placeholder=\'e.g. "Wheat", "Sesame oil", "Cashew nut"\'>' +
+      '<div class="modal-btns">' +
+        (m.note ? '<button class="btn btn-red" data-action="clear-note">Remove note</button>' : '') +
+        '<button class="btn btn-ghost" data-action="close-note">Cancel</button>' +
+        '<button class="btn btn-primary" data-action="save-note">Save</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ============================================================
+   EVENTOS
+   ============================================================ */
+function attachEvents(){
+  var app = document.getElementById("app");
+
+  app.querySelectorAll('[data-action="select-tab"]').forEach(function(el){
+    el.addEventListener("click", function(){ UI.activeId = parseInt(el.dataset.id, 10); render(); });
+    el.addEventListener("dragstart", function(e){ UI.dragFromIdx = parseInt(el.dataset.idx, 10); e.dataTransfer.effectAllowed = "move"; });
+    el.addEventListener("dragover", function(e){ e.preventDefault(); });
+    el.addEventListener("drop", function(e){
+      e.preventDefault();
+      var toIdx = parseInt(el.dataset.idx, 10);
+      if (UI.dragFromIdx === null || isNaN(UI.dragFromIdx) || UI.dragFromIdx === toIdx) return;
+      var moved = STATE.pages.splice(UI.dragFromIdx, 1)[0];
+      STATE.pages.splice(toIdx, 0, moved);
+      UI.dragFromIdx = null;
+      render();
+    });
+  });
+
+  app.querySelectorAll('[data-action="start-edit-tab"]').forEach(function(el){
+    el.addEventListener("dblclick", function(e){ e.stopPropagation(); UI.editingTab = parseInt(el.dataset.id, 10); render(); setTimeout(function(){ var inp = app.querySelector('.tab-input'); if (inp) { inp.focus(); inp.select(); } }, 0); });
+  });
+  app.querySelectorAll('[data-action="rename-tab"]').forEach(function(el){
+    el.addEventListener("click", function(e){ e.stopPropagation(); });
+    el.addEventListener("input", function(){ var p = getPage(parseInt(el.dataset.id, 10)); if (p) p.title = el.value; });
+    el.addEventListener("blur", function(){ UI.editingTab = null; render(); });
+    el.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === "Escape") { UI.editingTab = null; render(); } });
+  });
+  app.querySelectorAll('[data-action="del-page"]').forEach(function(el){
+    el.addEventListener("click", function(e){
+      e.stopPropagation();
+      var id = parseInt(el.dataset.id, 10);
+      STATE.pages = STATE.pages.filter(function(p){ return p.id !== id; });
+      if (UI.activeId === id && STATE.pages.length) UI.activeId = STATE.pages[0].id;
+      render();
+    });
+  });
+  var addPageBtn = app.querySelector('[data-action="add-page"]');
+  if (addPageBtn) addPageBtn.addEventListener("click", function(){
+    var p = mkPage();
+    STATE.pages.push(p);
+    UI.activeId = p.id;
+    UI.editingTab = p.id;
+    render();
+  });
+
+  var renameActiveTab = app.querySelector('[data-action="rename-active-tab"]');
+  if (renameActiveTab) renameActiveTab.addEventListener("input", function(){ getActivePage().title = renameActiveTab.value; var tabSpan = app.querySelector('.tab.active span'); if (tabSpan) tabSpan.textContent = renameActiveTab.value; });
+
+  app.querySelectorAll('[data-action="rename-item"]').forEach(function(el){
+    el.addEventListener("input", function(){
+      var id = parseInt(el.dataset.id, 10);
+      var it = getActivePage().items.find(function(i){ return i.id === id; });
+      if (it) it.name = el.value;
+    });
+    el.addEventListener("keydown", function(e){ if (e.key === "Enter") el.blur(); });
+  });
+  app.querySelectorAll('[data-action="del-item"]').forEach(function(el){
+    el.addEventListener("click", function(){
+      var id = parseInt(el.dataset.id, 10);
+      var pg = getActivePage();
+      pg.items = pg.items.filter(function(i){ return i.id !== id; });
+      render();
+    });
+  });
+  var addItemBtn = app.querySelector('[data-action="add-item"]');
+  if (addItemBtn) addItemBtn.addEventListener("click", function(){
+    var item = mkItem();
+    getActivePage().items.push(item);
+    render();
+    setTimeout(function(){ var el = document.getElementById("n-" + item.id); if (el) el.focus(); }, 0);
+  });
+
+  app.querySelectorAll('[data-action="cycle-cell"]').forEach(function(el){
+    el.addEventListener("click", function(){
+      cycleCell(parseInt(el.dataset.item, 10), el.dataset.allergen);
+    });
+    el.addEventListener("contextmenu", function(e){
+      e.preventDefault();
+      openNote(parseInt(el.dataset.noteItem, 10), el.dataset.noteAllergen);
+    });
+  });
+
+  app.querySelectorAll('[data-action="toggle-allergen"]').forEach(function(el){
+    el.addEventListener("click", function(){
+      var id = el.dataset.id;
+      var pg = getActivePage();
+      var idx = pg.allergens.indexOf(id);
+      if (idx === -1) pg.allergens.push(id); else pg.allergens.splice(idx, 1);
+      render();
+    });
+  });
+  var selAll = app.querySelector('[data-action="select-all-allergens"]');
+  if (selAll) selAll.addEventListener("click", function(e){ e.stopPropagation(); getActivePage().allergens = ALL_ALLERGEN_IDS.slice(); render(); });
+  var clrAll = app.querySelector('[data-action="clear-all-allergens"]');
+  if (clrAll) clrAll.addEventListener("click", function(e){ e.stopPropagation(); getActivePage().allergens = []; render(); });
+  var pickerHeader = app.querySelector('[data-action="toggle-picker"]');
+  if (pickerHeader) pickerHeader.addEventListener("click", function(e){
+    if (e.target.closest('[data-stop-propagation]')) return;
+    UI.pickerOpen = !UI.pickerOpen; render();
+  });
+
+  var revDate = app.querySelector('[data-action="set-review-date"]');
+  if (revDate) revDate.addEventListener("input", function(){ STATE.reviewDate = revDate.value; });
+  var revr = app.querySelector('[data-action="set-reviewer"]');
+  if (revr) revr.addEventListener("input", function(){ STATE.reviewer = revr.value; });
+
+  var tokenInput = app.querySelector('[data-action="set-token"]');
+  if (tokenInput) tokenInput.addEventListener("input", function(){ STATE.githubToken = tokenInput.value; });
+  tokenInput && tokenInput.addEventListener("blur", function(){ render(); });
+  var repoInput = app.querySelector('[data-action="set-repo"]');
+  if (repoInput) repoInput.addEventListener("input", function(){ STATE.githubRepo = repoInput.value; });
+  repoInput && repoInput.addEventListener("blur", function(){ render(); });
+  var openTokenPage = app.querySelector('[data-action="open-token-page"]');
+  if (openTokenPage) openTokenPage.addEventListener("click", function(){ window.open("https://github.com/settings/tokens", "_blank"); });
+
+  var openLive = app.querySelector('[data-action="open-live"]');
+  if (openLive) openLive.addEventListener("click", function(){
+    var parts = STATE.githubRepo.split("/");
+    window.open("https://" + parts[0].trim() + ".github.io/" + parts[1].trim() + "/", "_blank");
+  });
+  var updateLatest = app.querySelector('[data-action="update-latest"]');
+  if (updateLatest) updateLatest.addEventListener("click", function(){
+    var parts = STATE.githubRepo.split("/");
+    window.open("https://" + parts[0].trim() + ".github.io/" + parts[1].trim() + "/" + GITHUB_FILE_ADMIN, "_blank");
+  });
+
+  var printBtn = app.querySelector('[data-action="print"]');
+  if (printBtn) printBtn.addEventListener("click", function(){ window.print(); });
+
+  var saveLocalBtn = app.querySelector('[data-action="save-local"]');
+  if (saveLocalBtn) saveLocalBtn.addEventListener("click", doSaveLocal);
+  var handoffBtn = app.querySelector('[data-action="export-handoff"]');
+  if (handoffBtn) handoffBtn.addEventListener("click", doExportHandoff);
+  var exportViewerBtn = app.querySelector('[data-action="export-viewer"]');
+  if (exportViewerBtn) exportViewerBtn.addEventListener("click", doExportViewer);
+  var publishBtn = app.querySelector('[data-action="publish"]');
+  if (publishBtn) publishBtn.addEventListener("click", publishToGitHub);
+
+  /* modal de notas */
+  var overlay = app.querySelector('[data-action="close-note"]');
+  if (overlay) overlay.addEventListener("click", function(){ UI.noteModal = null; render(); });
+  var modal = app.querySelector('.modal');
+  if (modal) modal.addEventListener("click", function(e){ e.stopPropagation(); });
+  var noteInput = document.getElementById("noteInput");
+  if (noteInput) {
+    setTimeout(function(){ noteInput.focus(); noteInput.select(); }, 0);
+    noteInput.addEventListener("keydown", function(e){
+      if (e.key === "Enter") saveNote(noteInput.value.trim());
+      if (e.key === "Escape") { UI.noteModal = null; render(); }
+    });
+  }
+  var saveNoteBtn = app.querySelector('[data-action="save-note"]');
+  if (saveNoteBtn) saveNoteBtn.addEventListener("click", function(){ saveNote(document.getElementById("noteInput").value.trim()); });
+  var clearNoteBtn = app.querySelector('[data-action="clear-note"]');
+  if (clearNoteBtn) clearNoteBtn.addEventListener("click", clearNote);
+  var closeNoteBtn = app.querySelector('[data-action="close-note"].btn');
+  app.querySelectorAll('.modal [data-action="close-note"]').forEach(function(el){
+    el.addEventListener("click", function(){ UI.noteModal = null; render(); });
+  });
+}
+
+function cycleCell(itemId, allergenId){
+  var pg = getActivePage();
+  var it = pg.items.find(function(i){ return i.id === itemId; });
+  if (!it) return;
+  var cur = it.data[allergenId];
+  if (!cur || (!cur.on && !cur.trace)) {
+    it.data[allergenId] = { on: true, trace: false };
+  } else if (cur.on && !cur.trace) {
+    it.data[allergenId] = Object.assign({}, cur, { on: false, trace: true });
+  } else {
+    delete it.data[allergenId];
+  }
+  render();
+}
+
+function openNote(itemId, allergenId){
+  var pg = getActivePage();
+  var it = pg.items.find(function(i){ return i.id === itemId; });
+  var a = ALLERGENS.find(function(x){ return x.id === allergenId; });
+  if (!it || !a) return;
+  var cell = it.data[allergenId];
+  UI.noteModal = { itemId: itemId, itemName: it.name, allergenId: allergenId, allergenName: a.name, note: (cell && cell.note) || "" };
+  render();
+}
+function saveNote(note){
+  var m = UI.noteModal;
+  var pg = getActivePage();
+  var it = pg.items.find(function(i){ return i.id === m.itemId; });
+  if (it) {
+    var c = Object.assign({ on: true, trace: false }, it.data[m.allergenId] || {});
+    if (note) c.note = note; else delete c.note;
+    it.data[m.allergenId] = c;
+  }
+  UI.noteModal = null;
+  render();
+}
+function clearNote(){
+  var m = UI.noteModal;
+  var pg = getActivePage();
+  var it = pg.items.find(function(i){ return i.id === m.itemId; });
+  if (it && it.data[m.allergenId]) delete it.data[m.allergenId].note;
+  UI.noteModal = null;
+  render();
+}
+
+/* ============================================================
+   GENERADOR DEL VISOR DE SOLO LECTURA (publicado como index.html)
+   ============================================================ */
+function generateViewerHTML(){
+  var data = { pages: STATE.pages, allergens: ALLERGENS, reviewDate: STATE.reviewDate, reviewer: STATE.reviewer, generated: new Date().toLocaleDateString("en-GB") };
+  var json = JSON.stringify(data).replace(/<\/script/gi, "<\\/script");
+  var logoViewer = LOGO_SVG_SIZED(220);
+
+  var renderSrc = VIEWER_RENDER_JS.replace('"__LOGO__"', JSON.stringify(logoViewer));
+
+  return "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\"/>\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"/>\n<title>Montys — Allergen Information</title>\n<style>\n" + VIEWER_CSS + "\n</style>\n</head>\n<body>\n<script>window.__DATA__=" + json + ";<\/script>\n<div id=\"app\"></div>\n<script>\n(function(){\n" + renderSrc + "\n})();\n<\/script>\n</body>\n</html>";
+}
+
+var VIEWER_RENDER_JS = [
+'var D=window.__DATA__;',
+'var PAGES=D.pages;',
+'var ALIST=D.allergens;',
+'var state={view:"matrix",page:(PAGES[0]&&PAGES[0].id)||null,search:""};',
+'function render(){',
+'  var pg=PAGES.filter(function(p){return p.id===state.page;})[0]||PAGES[0];',
+'  if(!pg)return;',
+'  var q=state.search.toLowerCase().trim();',
+'  var viewHTML="";',
+'  if(state.view==="matrix"){viewHTML=buildMatrix(pg,q);}',
+'  else if(state.view==="allergen"){viewHTML=buildAllergenView(q);}',
+'  else{viewHTML=buildDishView(q);}',
+'  document.getElementById("app").innerHTML=',
+'    \'<div class="top-bar"><div class="top-inner"><div class="logo-wrap">\' + ' + JSON.stringify("__LOGO__") + ' + \'<div class="logo-sub">Allergen Information</div></div>\' +',
+'    \'<div class="meta-info"><div class="meta-chip"><b>Review Date:</b> \' + esc(D.reviewDate||"—") + \'</div><div class="meta-chip"><b>Approved by:</b> \' + esc(D.reviewer||"—") + \'</div><div class="meta-chip"><b>Generated:</b> \' + esc(D.generated||"—") + \'</div><div class="ro-badge">READ ONLY</div></div></div></div>\' +',
+'    \'<div class="controls"><div class="search-wrap"><span class="search-icon">🔍</span><input id="searchInput" type="text" placeholder="Search dishes, allergens or ingredients…" value="\' + esc(state.search) + \'" /></div>\' +',
+'    \'<div class="view-tabs"><div class="view-tab \' + (state.view==="matrix"?"active":"") + \'" data-view="matrix">📋 Matrix</div><div class="view-tab \' + (state.view==="allergen"?"active":"") + \'" data-view="allergen">⚠️ By Allergen</div><div class="view-tab \' + (state.view==="dish"?"active":"") + \'" data-view="dish">🍱 By Dish</div></div>\' +',
+'    (state.view==="matrix" ? (\'<div class="page-filters">\' + PAGES.map(function(p){return \'<div class="page-pill \' + (p.id===state.page?"active":"") + \'" data-page="\' + p.id + \'">\' + esc(p.title) + \'</div>\';}).join("") + \'</div>\') : "") +',
+'    \'</div>\' +',
+'    \'<div class="main">\' + viewHTML + \'</div>\' +',
+'    \'<div class="legend"><span style="font-size:11px;color:#804040;font-weight:700;letter-spacing:1px;margin-right:4px;">LEGEND:</span><div class="legend-item"><div class="lsym c">✓</div> Contains allergen</div><div class="legend-item"><div class="lsym t">~</div> May contain / Traces</div></div>\' +',
+'    \'<div class="footer">Food Standards Agency — 14 Declarable Allergens &nbsp;·&nbsp; <b>This document is for information purposes only</b></div>\';',
+'  var si=document.getElementById("searchInput"); if(si) si.addEventListener("input",function(e){state.search=e.target.value;render();});',
+'  var tabs=document.querySelectorAll(".view-tab"); for(var i=0;i<tabs.length;i++){tabs[i].addEventListener("click",(function(el){return function(){state.view=el.dataset.view;state.search="";render();};})(tabs[i]));}',
+'  var pills=document.querySelectorAll(".page-pill"); for(var j=0;j<pills.length;j++){pills[j].addEventListener("click",(function(el){return function(){state.page=parseInt(el.dataset.page,10);render();};})(pills[j]));}',
+'}',
+'function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}',
+'function buildMatrix(pg,q){',
+'  var cols=ALIST;',
+'  var items=pg.items.filter(function(it){return !q||it.name.toLowerCase().indexOf(q)!==-1;});',
+'  if(!items.length)return\'<div class="no-results"><span class="nr-icon">🔍</span>No dishes match your search.</div>\';',
+'  var headCols=cols.map(function(a){return \'<th style="border-top:2px solid \' + a.color + \'"><div class="th-col"><span class="th-em">\' + a.emoji + \'</span><span class="th-lb">\' + esc(a.name) + \'</span></div></th>\';}).join("");',
+'  var rows=items.map(function(it){',
+'    var cells=cols.map(function(a){',
+'      var cell=it.data[a.id];',
+'      if(!cell||(!cell.on&&!cell.trace))return \'<td><div class="mcell"><span class="empty-cell">·</span></div></td>\';',
+'      if(cell.trace&&!cell.on)return \'<td style="background:rgba(251,191,36,.04)"><div class="mcell"><span class="msym t">~</span>\' + (cell.note?(\'<span class="mnote">\'+esc(cell.note)+\'</span>\'):"") + \'</div></td>\';',
+'      var sym=cell.trace?"~":"✓";var cls=cell.trace?"t":"c";',
+'      return \'<td style="background:\' + (cell.trace?"rgba(251,191,36,.04)":"rgba(231,59,40,.04)") + \'"><div class="mcell"><span class="msym \' + cls + \'">\' + sym + \'</span>\' + (cell.note?(\'<span class="mnote">\'+esc(cell.note)+\'</span>\'):"") + \'</div></td>\';',
+'    }).join("");',
+'    return \'<tr><td class="name-cell">\' + esc(it.name) + \'</td>\' + cells + \'</tr>\';',
+'  }).join("");',
+'  return \'<div class="matrix-wrap"><table class="matrix-table"><thead><tr><th class="name-hd">Dish / Item</th>\' + headCols + \'</tr></thead><tbody>\' + rows + \'</tbody></table></div>\';',
+'}',
+'function buildAllergenView(q){',
+'  var results=[];',
+'  PAGES.forEach(function(pg){pg.items.forEach(function(it){ALIST.forEach(function(a){var cell=it.data[a.id];if(cell&&(cell.on||cell.trace)){if(!q||a.name.toLowerCase().indexOf(q)!==-1||it.name.toLowerCase().indexOf(q)!==-1||pg.title.toLowerCase().indexOf(q)!==-1){results.push({a:a,it:it,pg:pg,cell:cell});}}});});});',
+'  var byAllergen={};results.forEach(function(r){if(!byAllergen[r.a.id])byAllergen[r.a.id]={a:r.a,dishes:[]};byAllergen[r.a.id].dishes.push(r);});',
+'  var cards=ALIST.filter(function(a){return byAllergen[a.id];}).map(function(a){',
+'    var entry=byAllergen[a.id];',
+'    var drows=entry.dishes.map(function(r){return \'<div class="dish-row"><div><div class="dish-name">\' + esc(r.it.name) + \'</div><div class="dish-page">\' + esc(r.pg.title) + \'</div></div><div style="display:flex;align-items:center;gap:6px;">\' + (r.cell.note?(\'<span class="a-note">\'+esc(r.cell.note)+\'</span>\'):"") + \'<span class="status-badge \' + ((r.cell.trace&&!r.cell.on)?"t":"c") + \'">\' + ((r.cell.trace&&!r.cell.on)?"MAY CONTAIN":"CONTAINS") + \'</span></div></div>\';}).join("");',
+'    return \'<div class="a-card"><div class="a-card-head" style="border-top:2px solid \' + a.color + \'"><span class="a-card-emoji">\' + a.emoji + \'</span><span class="a-card-name">\' + esc(a.name) + \'</span><span class="a-card-count">\' + entry.dishes.length + \' dish\' + (entry.dishes.length!==1?"es":"") + \'</span></div><div class="a-card-body">\' + (drows||\'<div class="no-dishes">None found</div>\') + \'</div></div>\';',
+'  }).join("");',
+'  if(!cards)return \'<div class="no-results"><span class="nr-icon">🔍</span>No allergen data matches your search.</div>\';',
+'  return \'<div class="allergen-grid">\' + cards + \'</div>\';',
+'}',
+'function buildDishView(q){',
+'  var allItems=[];PAGES.forEach(function(pg){pg.items.forEach(function(it){allItems.push({it:it,pg:pg});});});',
+'  var filtered=allItems.filter(function(o){return !q||o.it.name.toLowerCase().indexOf(q)!==-1||o.pg.title.toLowerCase().indexOf(q)!==-1;});',
+'  if(!filtered.length)return \'<div class="no-results"><span class="nr-icon">🔍</span>No dishes match your search.</div>\';',
+'  var cards=filtered.map(function(o){',
+'    var it=o.it, pg=o.pg;',
+'    var hasAllergens=ALIST.some(function(a){return it.data[a.id]&&(it.data[a.id].on||it.data[a.id].trace);});',
+'    var rows=ALIST.filter(function(a){return it.data[a.id]&&(it.data[a.id].on||it.data[a.id].trace);}).map(function(a){var cell=it.data[a.id];var isTrace=cell.trace&&!cell.on;return \'<div class="allergen-row"><span class="a-emoji">\' + a.emoji + \'</span><span class="a-name">\' + esc(a.name) + \'</span>\' + (cell.note?(\'<span class="a-note">\'+esc(cell.note)+\'</span>\'):"") + \'<span class="status-badge \' + (isTrace?"t":"c") + \'">\' + (isTrace?"MAY CONTAIN":"CONTAINS") + \'</span></div>\';}).join("");',
+'    return \'<div class="d-card"><div class="d-card-head"><div class="d-card-title">\' + esc(it.name) + \'</div><div class="d-card-page">\' + esc(pg.title) + \'</div></div><div class="d-card-body">\' + (hasAllergens?rows:\'<div class="no-allergens"><span class="safe-badge">✓ No declared allergens</span></div>\') + \'</div></div>\';',
+'  }).join("");',
+'  return \'<div class="dish-grid">\' + cards + \'</div>\';',
+'}',
+'render();'
+].join("\n");
+
+/* ============================================================
+   GUARDADO LOCAL — determinista, sin outerHTML, sin duplicación
+   ============================================================ */
+function pad2(n){ return n < 10 ? "0" + n : "" + n; }
+function timestampForFilename(){
+  var d = new Date();
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + "_" + pad2(d.getHours()) + "-" + pad2(d.getMinutes());
+}
+
+function buildAdminHTML(stateOverride){
+  var stateToUse = stateOverride || STATE;
+  var dataJSON = JSON.stringify(stateToUse).replace(/<\/script/gi, "<\\/script");
+  var logicSrc = document.getElementById("app-logic").textContent;
+  return HEAD_TEMPLATE +
+    '<script id="admin-data" type="application/json">' + dataJSON + '<\/script>\n' +
+    '<div id="app"></div>\n' +
+    '<script id="app-logic">' + logicSrc + '<\/script>\n' +
+    '</body>\n</html>';
+}
+
+function downloadFile(filename, content, mime){
+  var blob = new Blob([content], { type: mime || "text/html" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
+function doSaveLocal(){
+  var html = buildAdminHTML();
+  downloadFile("montys-allergen-admin_" + timestampForFilename() + ".html", html);
+}
+
+function doExportHandoff(){
+  var cleanState = JSON.parse(JSON.stringify(STATE));
+  cleanState.githubToken = "";
+  cleanState.githubRepo = "";
+  var html = buildAdminHTML(cleanState);
+  downloadFile("montys-allergen-admin_PARA-COMPARTIR_" + timestampForFilename() + ".html", html);
+}
+
+function doExportViewer(){
+  var html = generateViewerHTML();
+  downloadFile("montys-allergen-viewer_" + timestampForFilename() + ".html", html);
+}
+
+/* ============================================================
+   PUBLICAR EN GITHUB (index.html visor + admin.html editor)
+   ============================================================ */
+function ghHeaders(token){
+  return { "Authorization": "token " + token, "Accept": "application/vnd.github.v3+json" };
+}
+function b64(str){ return btoa(unescape(encodeURIComponent(str))); }
+
+function putFile(owner, repo, path, content, token, message){
+  var url = "https://api.github.com/repos/" + owner + "/" + repo + "/contents/" + path;
+  return fetch(url, { headers: ghHeaders(token) })
+    .then(function(getRes){
+      if (getRes.status === 401) throw new Error("Token expirado o inválido — genera uno nuevo en github.com/settings/tokens");
+      if (getRes.status === 403) throw new Error("Token sin permiso 'public_repo' o límite de API alcanzado");
+      var shaPromise = getRes.ok ? getRes.json().then(function(d){ return d.sha; }) : Promise.resolve(undefined);
+      return shaPromise;
+    })
+    .then(function(sha){
+      var body = { message: message, content: b64(content) };
+      if (sha) body.sha = sha;
+      return fetch(url, { method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, ghHeaders(token)), body: JSON.stringify(body) });
+    })
+    .then(function(putRes){
+      if (!putRes.ok) {
+        return putRes.json().then(function(err){
+          var msg = (err && err.message) || ("Error " + putRes.status);
+          if (putRes.status === 401) msg = "Token expirado o inválido";
+          if (putRes.status === 404) msg = "Repositorio '" + owner + "/" + repo + "' no encontrado — revisa el nombre";
+          throw new Error(path + ": " + msg);
+        });
+      }
+      return true;
+    });
+}
+
+function publishToGitHub(){
+  var token = (STATE.githubToken || "").trim();
+  var repo = (STATE.githubRepo || "").trim();
+  var parts = repo.split("/");
+  if (!token || token.indexOf("ghp_") !== 0) {
+    UI.publishStatus = "error"; UI.publishMsg = "✗ Token inválido — debe empezar con ghp_"; render();
+    setTimeout(function(){ UI.publishStatus = null; render(); }, 8000);
+    return;
+  }
+  if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) {
+    UI.publishStatus = "error"; UI.publishMsg = "✗ Repo inválido — usa el formato usuario/repositorio"; render();
+    setTimeout(function(){ UI.publishStatus = null; render(); }, 8000);
+    return;
+  }
+  var owner = parts[0].trim(), repoName = parts[1].trim();
+  var pagesUrl = "https://" + owner + ".github.io/" + repoName + "/";
+  var commitMsg = "Allergen update — " + new Date().toLocaleDateString("en-GB") + " " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+  UI.publishStatus = "loading"; UI.publishMsg = "Generando visor…"; render();
+
+  var viewerHTML = generateViewerHTML();
+  var publishState = JSON.parse(JSON.stringify(STATE));
+  publishState.githubToken = ""; // el token nunca se sube como contenido de archivo, solo se usa en el header Authorization
+  var adminHTML = buildAdminHTML(publishState);
+
+  putFile(owner, repoName, GITHUB_FILE_VIEWER, viewerHTML, token, commitMsg)
+    .then(function(){
+      UI.publishMsg = "Visor subido, subiendo editor…"; render();
+      return putFile(owner, repoName, GITHUB_FILE_ADMIN, adminHTML, token, commitMsg);
+    })
+    .then(function(){
+      UI.publishStatus = "success";
+      UI.publishMsg = "✓ Publicado: " + pagesUrl;
+      render();
+      setTimeout(function(){ UI.publishStatus = null; UI.publishMsg = ""; render(); }, 10000);
+    })
+    .catch(function(err){
+      UI.publishStatus = "error";
+      UI.publishMsg = "✗ " + err.message;
+      render();
+      setTimeout(function(){ UI.publishStatus = null; UI.publishMsg = ""; render(); }, 12000);
+    });
+}
+
+/* ============================================================
+   ARRANQUE
+   ============================================================ */
+render();
+</script>
+</body>
+</html>
